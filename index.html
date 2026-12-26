@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rumble Video List Tool</title>
+<style>
+  *{box-sizing:border-box;font-family:system-ui,Segoe UI,Roboto,sans-serif}
+  body{margin:0;background:#0f1420;color:#eef2f8;padding:16px}
+  .wrap{max-width:860px;margin:0 auto}
+  h1{font-size:24px;margin:8px 0 4px}
+  .sub{color:#9fb0c3;font-size:14px;margin-bottom:16px}
+  .card{background:#182032;border:1px solid #26324a;border-radius:14px;padding:16px;margin-bottom:14px}
+  label{font-size:13px;color:#9fb0c3;display:block;margin-bottom:6px}
+  input,textarea{width:100%;background:#0f1420;border:1px solid #2c3a55;color:#fff;border-radius:10px;padding:12px;font-size:15px}
+  textarea{min-height:110px;resize:vertical}
+  button{background:#22c55e;color:#06280f;border:0;border-radius:10px;padding:13px 18px;font-size:16px;font-weight:700;cursor:pointer;width:100%;margin-top:10px}
+  button.alt{background:#26324a;color:#eef2f8}
+  .row{display:flex;gap:10px}.row button{flex:1}
+  .count{font-size:20px;font-weight:800;margin:6px 0}
+  .item{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid #26324a;align-items:flex-start}
+  .num{color:#22c55e;font-weight:800;min-width:34px}
+  .item a{color:#7dd3fc;text-decoration:none;word-break:break-all;font-size:14px}
+  .title{font-size:15px;margin-bottom:2px}
+  .msg{font-size:14px;color:#fbbf24;margin-top:8px;min-height:18px}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎬 Rumble Video List Tool</h1>
+  <div class="sub">Channel ka link do, videos ki list nikalo. Count, title aur har video ka link — copy ya download bhi ho jayega.</div>
+
+  <div class="card">
+    <label>1) Rumble channel link</label>
+    <input id="chan" placeholder="https://rumble.com/c/c-8006940">
+    <button id="fetchBtn">List Nikalo</button>
+    <div class="msg" id="msg1"></div>
+  </div>
+
+  <div class="card">
+    <label>2) Agar upar se list na aye (Rumble rok deta hai) — channel page kholo, sab select karke copy karo (Ctrl+A, Ctrl+C), yahan paste kar do. Ya video links paste kar do.</label>
+    <textarea id="paste" placeholder="Yahan paste karo..."></textarea>
+    <button id="pasteBtn">Paste Se List Nikalo</button>
+    <div class="msg" id="msg2"></div>
+  </div>
+
+  <div class="card hidden" id="resultCard">
+    <div class="count" id="count"></div>
+    <div class="row">
+      <button class="alt" id="copyBtn">Saare Links Copy Karo</button>
+      <button class="alt" id="dlBtn">List Download (.txt)</button>
+    </div>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+var videos = [];
+
+function slugTitle(slug){
+  return slug.replace(/-/g,' ').replace(/\b\w/g,function(c){return c.toUpperCase();});
+}
+
+function extract(text){
+  var seen = {}, out = [];
+  var re = /rumble\.com\/(v[0-9a-z]+)-([a-z0-9-]+)\.html/gi, m;
+  while((m = re.exec(text)) !== null){
+    if(!seen[m[1]]){
+      seen[m[1]] = 1;
+      out.push({id:m[1], title:slugTitle(m[2]), url:'https://rumble.com/'+m[1]+'-'+m[2]+'.html'});
+    }
+  }
+  // relative links from page source
+  var re2 = /href="\/(v[0-9a-z]+)-([a-z0-9-]+)\.html"/gi;
+  while((m = re2.exec(text)) !== null){
+    if(!seen[m[1]]){
+      seen[m[1]] = 1;
+      out.push({id:m[1], title:slugTitle(m[2]), url:'https://rumble.com/'+m[1]+'-'+m[2]+'.html'});
+    }
+  }
+  return out;
+}
+
+function show(list){
+  videos = list;
+  var card = document.getElementById('resultCard');
+  card.classList.remove('hidden');
+  document.getElementById('count').textContent = 'Total videos: ' + list.length;
+  var html = '';
+  list.forEach(function(v,i){
+    html += '<div class="item"><div class="num">'+(i+1)+'</div><div><div class="title">'+v.title+'</div><a href="'+v.url+'" target="_blank" rel="noopener">'+v.url+'</a></div></div>';
+  });
+  document.getElementById('list').innerHTML = html || '<div class="msg">Koi video link nahi mila.</div>';
+  card.scrollIntoView({behavior:'smooth'});
+}
+
+document.getElementById('pasteBtn').onclick = function(){
+  var t = document.getElementById('paste').value;
+  var list = extract(t);
+  document.getElementById('msg2').textContent = list.length ? '' : 'Is paste me koi Rumble video link nahi mila. Channel page se Ctrl+A, Ctrl+C karke paste karo.';
+  if(list.length) show(list);
+};
+
+document.getElementById('fetchBtn').onclick = function(){
+  var url = document.getElementById('chan').value.trim();
+  var msg = document.getElementById('msg1');
+  if(!url){ msg.textContent = 'Pehle channel link likho.'; return; }
+  if(url.indexOf('http') !== 0) url = 'https://' + url;
+  msg.textContent = 'List nikaal raha hu...';
+  var proxies = [
+    'https://api.allorigins.win/raw?url=' + encodeURIComponent(url),
+    'https://corsproxy.io/?url=' + encodeURIComponent(url)
+  ];
+  var i = 0;
+  function tryNext(){
+    if(i >= proxies.length){
+      msg.textContent = 'Rumble ne direct list rok di. Neeche wala tareeqa use karo: channel page se copy karke paste kar do, list pakki niklegi.';
+      return;
+    }
+    fetch(proxies[i++]).then(function(r){ return r.text(); }).then(function(t){
+      var list = extract(t);
+      if(list.length){ msg.textContent = ''; show(list); }
+      else tryNext();
+    }).catch(tryNext);
+  }
+  tryNext();
+};
+
+document.getElementById('copyBtn').onclick = function(){
+  var txt = videos.map(function(v){ return v.url; }).join('\n');
+  if(navigator.clipboard) navigator.clipboard.writeText(txt);
+  this.textContent = 'Copy Ho Gaya ✓';
+  var b = this; setTimeout(function(){ b.textContent = 'Saare Links Copy Karo'; }, 2000);
+};
+
+document.getElementById('dlBtn').onclick = function(){
+  var txt = 'Total videos: ' + videos.length + '\n\n' + videos.map(function(v,i){
+    return (i+1) + '. ' + v.title + '\n' + v.url;
+  }).join('\n\n');
+  var a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain'}));
+  a.download = 'rumble_video_list.txt';
+  a.click();
+};
+</script>
+</body>
+</html>
