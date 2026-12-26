@@ -7,13 +7,13 @@ This is a public, best-effort QA dashboard. It fetches video links visible in a 
 - The 10 checks are isolated browser contexts running Chromium, not 10 different physical devices or 10 different browser engines.
 - Checks do not click Play, seek, loop, or attempt to create views. Loading public video pages may still be reflected in Rumble's normal analytics.
 - Use this only for channels/videos you own or are authorized to test, and follow Rumble's terms.
-- Render needs a paid instance with enough RAM/CPU for Chromium. Ten concurrent browser contexts can be resource-intensive. Start with 2–4 sessions by changing `sessions:10` in `public/index.html` and increase only after measuring capacity.
+- This ZIP is configured for Render Free and runs 2 isolated Chromium contexts per test to reduce memory pressure. Free instances have limited CPU/RAM, may spin down after inactivity, and are not reliable for sustained browser automation. The first request after sleeping may be slow or time out. Ten concurrent browser sessions are not practical on the Free tier.
 - Public access is rate-limited (12 API requests/minute/IP), but a public deployment can still incur hosting costs. Add authentication or a stricter allowlist before sharing widely.
 
 ## Deploy to Render
 1. Create a GitHub repository and upload all project files.
 2. In Render, choose **New > Blueprint** and connect that repository. Render reads `render.yaml`.
-3. For browser automation, use a paid Render instance; the free tier may sleep or lack enough resources.
+3. The Free tier may sleep after inactivity and has limited RAM/CPU; this project therefore limits each test to 2 sessions. Browser startup or tests can still fail if the free instance runs out of memory.
 4. Wait for the Docker build and deployment. Open `https://YOUR-SERVICE.onrender.com/`.
 5. Test `/health`; it should return `{"ok":true,...}`.
 

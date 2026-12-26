@@ -2,7 +2,7 @@ services:
   - type: web
     name: rumble-video-qa
     runtime: docker
-    plan: starter
+    plan: free
     region: singapore
     healthCheckPath: /health
     envVars:
