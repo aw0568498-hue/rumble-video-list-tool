@@ -1,7 +1,12 @@
 services:
   - type: web
-    name: rumble-video-list-tool
-    runtime: node
-    buildCommand: echo "No build needed"
-    startCommand: node server.js
-    plan: free
+    name: rumble-video-qa
+    runtime: docker
+    plan: starter
+    region: singapore
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "10000"
